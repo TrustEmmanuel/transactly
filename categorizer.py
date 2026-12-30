@@ -4,13 +4,15 @@
 # Step 1: open transactions.csv and print every row.
 # Step 2: sort each row into a category using keyword rules.
 # Step 3: add up totals per category and print a summary.
+# Step 4: skip junk rows gracefully, save the report to a file.
 # Coming later:
-#   - Handle junk rows gracefully, save the report to a file
+#   - README (what it does, how to run it, 2 things learned)
 # ============================================================
 
 import csv
 
 CSV_FILE = "transactions.csv"
+REPORT_FILE = "summary.txt"
 
 
 # ===== START: Step 1 - Load transactions from CSV =====
@@ -47,33 +49,68 @@ def categorize(description):
 
 # ===== START: Step 3 - Sum amounts per category =====
 def summarize(transactions):
-    """Return two dicts: category -> total amount, category -> count."""
+    """Return totals, counts, and a list of rows that had to be skipped."""
     totals = {}
     counts = {}
+    skipped = []
     for row in transactions:
-        category = categorize(row["Description"])
-        amount = float(row["Amount"])  # text -> number (the Step 1 quiz answer!)
+        description = row["Description"].strip()
+        amount = safe_float(row["Amount"])
+        if not description or amount is None:
+            skipped.append(row)  # junk row: note it and move on
+            continue
+        category = categorize(description)
         totals[category] = totals.get(category, 0.0) + amount
         counts[category] = counts.get(category, 0) + 1
-    return totals, counts
+    return totals, counts, skipped
 # ===== END: Step 3 =====
+
+
+# ===== START: Step 4 - Safe number reading + report building =====
+def safe_float(text):
+    """Convert text to a float; return None when the text is not a number."""
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def build_report(totals, counts, income, spent):
+    """Turn the totals into one readable block of text."""
+    lines = ["=== Monthly Summary ==="]
+    for category in totals:
+        lines.append(f"{category:<12} N{totals[category]:>12,.2f}  ({counts[category]} transactions)")
+    lines.append("-" * 42)
+    lines.append(f"Income:        N{income:,.2f}")
+    lines.append(f"Total spent:   N{spent:,.2f}")
+    lines.append(f"Left over:     N{income - spent:,.2f}")
+    return "\n".join(lines)
+
+
+def save_report(text, filename=REPORT_FILE):
+    """Write the report text to a file."""
+    with open(filename, "w", encoding="utf-8") as file:
+        file.write(text)
+    print(f"Report saved to {filename}")
+# ===== END: Step 4 =====
 
 
 # ===== START: Main program =====
 def main():
     transactions = load_transactions(CSV_FILE)
-    totals, counts = summarize(transactions)
-
-    print("=== Monthly Summary ===")
-    for category in totals:
-        print(f"{category:<12} N{totals[category]:>12,.2f}  ({counts[category]} transactions)")
+    totals, counts, skipped = summarize(transactions)
 
     income = totals.get("Income", 0.0)
     spent = sum(amount for cat, amount in totals.items() if cat != "Income")
-    print("-" * 42)
-    print(f"Income:        N{income:,.2f}")
-    print(f"Total spent:   N{spent:,.2f}")
-    print(f"Left over:     N{income - spent:,.2f}")
+
+    report = build_report(totals, counts, income, spent)
+    print(report)
+    save_report(report)
+
+    if skipped:
+        print(f"\nSkipped {len(skipped)} unreadable row(s):")
+        for row in skipped:
+            print(f"  - {row}")
 
 
 if __name__ == "__main__":

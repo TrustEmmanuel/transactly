@@ -4,3 +4,6 @@ __pycache__/
 *.pyo
 .venv/
 venv/
+
+# Generated report (re-created every run, so no need to commit it)
+summary.txt
