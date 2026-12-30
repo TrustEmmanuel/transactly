@@ -3,8 +3,9 @@
 # ============================================================
 # Step 1: open transactions.csv and print every row.
 # Step 2: sort each row into a category using keyword rules.
+# Step 3: add up totals per category and print a summary.
 # Coming later:
-#   - Add up totals per category (monthly summary)
+#   - Handle junk rows gracefully, save the report to a file
 # ============================================================
 
 import csv
@@ -44,13 +45,35 @@ def categorize(description):
 # ===== END: Step 2 =====
 
 
+# ===== START: Step 3 - Sum amounts per category =====
+def summarize(transactions):
+    """Return two dicts: category -> total amount, category -> count."""
+    totals = {}
+    counts = {}
+    for row in transactions:
+        category = categorize(row["Description"])
+        amount = float(row["Amount"])  # text -> number (the Step 1 quiz answer!)
+        totals[category] = totals.get(category, 0.0) + amount
+        counts[category] = counts.get(category, 0) + 1
+    return totals, counts
+# ===== END: Step 3 =====
+
+
 # ===== START: Main program =====
 def main():
     transactions = load_transactions(CSV_FILE)
-    print(f"Loaded {len(transactions)} transactions:\n")
-    for row in transactions:
-        category = categorize(row["Description"])
-        print(f"{row['Date']} | {row['Description']} | {row['Amount']} | {category}")
+    totals, counts = summarize(transactions)
+
+    print("=== Monthly Summary ===")
+    for category in totals:
+        print(f"{category:<12} N{totals[category]:>12,.2f}  ({counts[category]} transactions)")
+
+    income = totals.get("Income", 0.0)
+    spent = sum(amount for cat, amount in totals.items() if cat != "Income")
+    print("-" * 42)
+    print(f"Income:        N{income:,.2f}")
+    print(f"Total spent:   N{spent:,.2f}")
+    print(f"Left over:     N{income - spent:,.2f}")
 
 
 if __name__ == "__main__":
